@@ -1,0 +1,38 @@
+[Unit]
+Description=Truster Network Certificate Trust Server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=truster
+Group=truster
+WorkingDirectory=/var/lib/truster
+ExecStart=/usr/local/bin/truster-server \
+  --listen 127.0.0.1:8443 \
+  --data-dir /var/lib/truster \
+  --agents-dir /var/lib/truster/agents \
+  --server-url https://truster.example.com \
+  --tls-hosts truster.example.com
+# Optional OpenTelemetry & OIDC environment file on the Raspberry Pi:
+EnvironmentFile=-/etc/truster/server.env
+# Example /etc/truster/server.env:
+#   OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector.example.com:4318
+#   OTEL_SERVICE_NAME=truster-server
+Restart=always
+RestartSec=5
+
+# Systemd security hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/truster
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

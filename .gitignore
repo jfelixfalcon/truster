@@ -1,0 +1,15 @@
+/dist/
+/data/
+/truster-server
+/truster-agent
+/truster-agent.exe
+*.db
+*.db-shm
+*.db-wal
+*.key
+*.tsbuildinfo
+.env
+.env.*
+web/node_modules/
+web/dist/*
+!web/dist/.gitkeep
