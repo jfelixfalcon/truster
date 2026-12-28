@@ -2,7 +2,16 @@ import type {
   AuditEvent,
   AuthStatus,
   Certificate,
+  CreateDNSZoneRequest,
   DashboardSummary,
+  DNSConfig,
+  DNSLookupResponse,
+  DNSRecord,
+  DNSRecordInput,
+  DNSSOA,
+  DNSStatus,
+  DNSZoneDetail,
+  DNSZoneSummary,
   Endpoint,
   EnrollmentToken,
   InstallCommands,
@@ -161,6 +170,81 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ issuer_url }),
     }),
+
+  // BIND9 DNS Management
+  getDNSConfig: () => request<DNSConfig>('/api/v1/dns/config'),
+  updateDNSConfig: (payload: DNSConfig) =>
+    request<DNSConfig>('/api/v1/dns/config', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  getDNSStatus: () => request<DNSStatus>('/api/v1/dns/status'),
+  reloadDNS: () =>
+    request<{ status: string; output: string }>('/api/v1/dns/reload', { method: 'POST' }),
+  lookupDNS: (payload: { name: string; type: string; server?: string }) =>
+    request<DNSLookupResponse>('/api/v1/dns/lookup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  listDNSZones: async () => {
+    const res = await request<{ zones: DNSZoneSummary[] }>('/api/v1/dns/zones');
+    return res.zones;
+  },
+  getDNSZone: (zone: string) =>
+    request<DNSZoneDetail>(`/api/v1/dns/zones/${encodeURIComponent(zone)}`),
+  createDNSZone: (payload: CreateDNSZoneRequest) =>
+    request<DNSZoneDetail>('/api/v1/dns/zones', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  updateDNSZone: (zone: string, payload: { default_ttl?: number; soa?: Partial<DNSSOA> }) =>
+    request<DNSZoneDetail>(`/api/v1/dns/zones/${encodeURIComponent(zone)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  saveRawDNSZone: (zone: string, raw_content: string, auto_bump_serial = true) =>
+    request<DNSZoneDetail>(`/api/v1/dns/zones/${encodeURIComponent(zone)}/raw`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ raw_content, auto_bump_serial }),
+    }),
+  deleteDNSZone: (zone: string, deleteFile = false) =>
+    request<{ status: string }>(
+      `/api/v1/dns/zones/${encodeURIComponent(zone)}?delete_file=${deleteFile ? 'true' : 'false'}`,
+      { method: 'DELETE' }
+    ),
+  reloadDNSZone: (zone: string) =>
+    request<{ status: string; output: string }>(
+      `/api/v1/dns/zones/${encodeURIComponent(zone)}/reload`,
+      { method: 'POST' }
+    ),
+  addDNSRecord: (zone: string, payload: DNSRecordInput) =>
+    request<{ zone: DNSZoneDetail; record: DNSRecord; ptr_note?: string }>(
+      `/api/v1/dns/zones/${encodeURIComponent(zone)}/records`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }
+    ),
+  updateDNSRecord: (zone: string, id: string, payload: DNSRecordInput) =>
+    request<{ zone: DNSZoneDetail; record: DNSRecord }>(
+      `/api/v1/dns/zones/${encodeURIComponent(zone)}/records/${encodeURIComponent(id)}`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }
+    ),
+  deleteDNSRecord: (zone: string, id: string) =>
+    request<{ zone: DNSZoneDetail; record: DNSRecord }>(
+      `/api/v1/dns/zones/${encodeURIComponent(zone)}/records/${encodeURIComponent(id)}`,
+      { method: 'DELETE' }
+    ),
 };
 
 export function formatRelativeTime(iso: string | null | undefined): string {

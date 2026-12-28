@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"truster/internal/auth"
 	"truster/internal/certutil"
 	"truster/internal/crypto"
+	"truster/internal/dnsbind"
 	"truster/internal/model"
 	"truster/internal/server"
 	"truster/internal/store"
@@ -54,8 +56,9 @@ func main() {
 		log.Fatalf("load secrets encryption key: %v", err)
 	}
 
-	// Optional non-interactive OIDC bootstrap via TRUSTER_OIDC_* environment variables.
+	// Optional non-interactive OIDC & DNS bootstrap via environment variables.
 	bootstrapOIDCFromEnv(st, secretBox)
+	bootstrapDNSFromEnv(st)
 
 	// Optional non-interactive admin bootstrap via environment variable.
 	if bootPass := os.Getenv("TRUSTER_ADMIN_PASSWORD"); bootPass != "" {
@@ -202,6 +205,56 @@ func bootstrapOIDCFromEnv(st *store.Store, box *crypto.SecretBox) {
 		return
 	}
 	log.Printf("Configured OIDC provider %q (%s) from environment", cfg.ProviderName, cfg.IssuerURL)
+}
+
+func bootstrapDNSFromEnv(st *store.Store) {
+	hasEnv := os.Getenv("TRUSTER_DNS_ENABLED") != "" ||
+		os.Getenv("TRUSTER_DNS_SERVER_HOST") != "" ||
+		os.Getenv("TRUSTER_DNS_NAMED_CONF") != "" ||
+		os.Getenv("TRUSTER_DNS_ZONES_DIR") != "" ||
+		os.Getenv("TRUSTER_DNS_DEFAULT_NS") != "" ||
+		os.Getenv("TRUSTER_DNS_DEFAULT_EMAIL") != ""
+	if !hasEnv {
+		return
+	}
+	existing, err := st.LoadDNSConfig(dnsbind.DefaultConfig())
+	if err != nil {
+		existing = dnsbind.DefaultConfig()
+	}
+	if os.Getenv("TRUSTER_DNS_ENABLED") != "" {
+		existing.Enabled = envBool("TRUSTER_DNS_ENABLED", existing.Enabled)
+	}
+	if v := strings.TrimSpace(os.Getenv("TRUSTER_DNS_SERVER_HOST")); v != "" {
+		existing.ServerHost = v
+	}
+	if v := strings.TrimSpace(os.Getenv("TRUSTER_DNS_NAMED_CONF")); v != "" {
+		existing.NamedConfPath = v
+	}
+	if v := strings.TrimSpace(os.Getenv("TRUSTER_DNS_ZONES_DIR")); v != "" {
+		existing.ZonesDir = v
+	}
+	if v := strings.TrimSpace(os.Getenv("TRUSTER_DNS_DEFAULT_NS")); v != "" {
+		existing.DefaultPrimaryNS = v
+	}
+	if v := strings.TrimSpace(os.Getenv("TRUSTER_DNS_DEFAULT_EMAIL")); v != "" {
+		existing.DefaultAdminEmail = v
+	}
+	if v := strings.TrimSpace(os.Getenv("TRUSTER_DNS_DEFAULT_TTL")); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			existing.DefaultTTL = n
+		}
+	}
+	cfg := dnsbind.NormalizeConfig(existing)
+	if err := dnsbind.ValidateConfig(cfg); err != nil {
+		log.Printf("warning: ignoring invalid TRUSTER_DNS_* env config: %v", err)
+		return
+	}
+	if err := st.SaveDNSConfig(cfg); err != nil {
+		log.Printf("warning: failed to persist TRUSTER_DNS_* config: %v", err)
+		return
+	}
+	log.Printf("Configured BIND9 DNS manager (host=%s, conf=%s, zones=%s) from environment",
+		cfg.ServerHost, cfg.NamedConfPath, cfg.ZonesDir)
 }
 
 func splitCSV(raw string) []string {

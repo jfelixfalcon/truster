@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"truster/internal/crypto"
+	"truster/internal/dnsbind"
 	"truster/internal/store"
 	"truster/internal/telemetry"
 
@@ -37,12 +38,13 @@ type Config struct {
 
 // Server wires HTTP routes, auth, SSE events, store, OIDC, OTel, and manifest signing.
 type Server struct {
-	store     *store.Store
-	signer    *crypto.Signer
-	secretBox *crypto.SecretBox
-	telemetry *telemetry.Provider
-	cfg       Config
-	mux       *http.ServeMux
+	store      *store.Store
+	signer     *crypto.Signer
+	secretBox  *crypto.SecretBox
+	telemetry  *telemetry.Provider
+	dnsManager *dnsbind.Manager
+	cfg        Config
+	mux        *http.ServeMux
 
 	sseMu      sync.RWMutex
 	sseClients map[chan string]struct{}
@@ -67,6 +69,7 @@ func New(st *store.Store, signer *crypto.Signer, cfg Config) *Server {
 		signer:     signer,
 		secretBox:  box,
 		telemetry:  cfg.Telemetry,
+		dnsManager: dnsbind.NewManager(),
 		cfg:        cfg,
 		mux:        http.NewServeMux(),
 		sseClients: make(map[chan string]struct{}),
@@ -121,6 +124,23 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("PATCH /api/v1/certificates/{id}", s.requireAdmin(s.handleUpdateCertificate))
 	s.mux.HandleFunc("DELETE /api/v1/certificates/{id}", s.requireAdmin(s.handleDeleteCertificate))
 	s.mux.HandleFunc("GET /api/v1/certificates/{id}/download", s.requireAdmin(s.handleDownloadCertificate))
+
+	// BIND9 DNS Zones & Records
+	s.mux.HandleFunc("GET /api/v1/dns/config", s.requireAdmin(s.handleGetDNSConfig))
+	s.mux.HandleFunc("PUT /api/v1/dns/config", s.requireAdmin(s.handleUpdateDNSConfig))
+	s.mux.HandleFunc("GET /api/v1/dns/status", s.requireAdmin(s.handleDNSStatus))
+	s.mux.HandleFunc("POST /api/v1/dns/reload", s.requireAdmin(s.handleDNSReload))
+	s.mux.HandleFunc("POST /api/v1/dns/lookup", s.requireAdmin(s.handleDNSLookup))
+	s.mux.HandleFunc("GET /api/v1/dns/zones", s.requireAdmin(s.handleListDNSZones))
+	s.mux.HandleFunc("POST /api/v1/dns/zones", s.requireAdmin(s.handleCreateDNSZone))
+	s.mux.HandleFunc("GET /api/v1/dns/zones/{zone}", s.requireAdmin(s.handleGetDNSZone))
+	s.mux.HandleFunc("PATCH /api/v1/dns/zones/{zone}", s.requireAdmin(s.handleUpdateDNSZone))
+	s.mux.HandleFunc("PUT /api/v1/dns/zones/{zone}/raw", s.requireAdmin(s.handleSaveRawDNSZone))
+	s.mux.HandleFunc("DELETE /api/v1/dns/zones/{zone}", s.requireAdmin(s.handleDeleteDNSZone))
+	s.mux.HandleFunc("POST /api/v1/dns/zones/{zone}/reload", s.requireAdmin(s.handleReloadDNSZone))
+	s.mux.HandleFunc("POST /api/v1/dns/zones/{zone}/records", s.requireAdmin(s.handleAddDNSRecord))
+	s.mux.HandleFunc("PUT /api/v1/dns/zones/{zone}/records/{id}", s.requireAdmin(s.handleUpdateDNSRecord))
+	s.mux.HandleFunc("DELETE /api/v1/dns/zones/{zone}/records/{id}", s.requireAdmin(s.handleDeleteDNSRecord))
 
 	// Endpoints & Enrollment Tokens
 	s.mux.HandleFunc("GET /api/v1/endpoints", s.requireAdmin(s.handleListEndpoints))

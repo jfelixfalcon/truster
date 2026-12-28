@@ -248,6 +248,31 @@ func (s *Store) GetPollIntervalSeconds() int {
 	return n
 }
 
+// --- BIND9 DNS Configuration ---
+
+func (s *Store) LoadDNSConfig(defaults model.DNSConfig) (model.DNSConfig, error) {
+	raw, err := s.GetSetting("dns_config")
+	if errors.Is(err, ErrNotFound) || strings.TrimSpace(raw) == "" {
+		return defaults, nil
+	}
+	if err != nil {
+		return defaults, err
+	}
+	cfg := defaults
+	if err := json.Unmarshal([]byte(raw), &cfg); err != nil {
+		return defaults, err
+	}
+	return cfg, nil
+}
+
+func (s *Store) SaveDNSConfig(cfg model.DNSConfig) error {
+	b, err := json.Marshal(cfg)
+	if err != nil {
+		return err
+	}
+	return s.SetSetting("dns_config", string(b))
+}
+
 // --- Users & Sessions ---
 
 func (s *Store) HasUsers() (bool, error) {

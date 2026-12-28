@@ -12,6 +12,7 @@ Lightweight, DevSecOps-hardened network certificate trust manager designed for R
   - **OS-Native Trust Stores & Drift Healing**: Manages namespaced `truster-*` certificates across Linux (`update-ca-certificates`, `update-ca-trust`, `trust`), macOS (`System.keychain`), and Windows (`LocalMachine\Root` + native Windows Service).
   - **Private Key Guardrail**: Rejects any upload containing private key material both in the UI and server-side.
 - **OIDC Single Sign-On (Google Cloud Ready)**: Authorization Code + PKCE (`S256`) + JWKS ID-token verification, AES-256-GCM encrypted client secret storage, and fail-closed Allowed Email / Google Workspace (`hd`) domain allowlists.
+- **BIND9 DNS Zones & Records Management**: Manage co-located BIND9 primary forward & reverse zones (`A`, `AAAA`, `CNAME`, `TXT`, `MX`, `NS`, `PTR`, `SRV`, `CAA`), SOA settings, and raw zone files directly from the Web UI with `named-checkzone` / `named-checkconf` pre-commit validation, automatic `YYYYMMDDnn` SOA serial increments, rollback on error, `rndc` reloads, and live DNS lookups.
 - **OpenTelemetry (OTel) Native**: OTLP/HTTP traces & metrics (`OTEL_EXPORTER_OTLP_ENDPOINT`), W3C `traceparent` propagation from agents to server, and custom fleet compliance gauges (`truster.endpoints.count`, `truster.certificates.count`, `truster.manifest.version`, `truster.agent.*`, `truster.auth.events`).
 
 ## Quick Start (Local Development)
@@ -49,6 +50,18 @@ OTEL_SERVICE_NAME=truster-server
 ```
 
 Then restart the service: `sudo systemctl restart truster.service`.
+
+## BIND9 DNS Zones & Records Management
+
+When Truster runs on the same host as BIND9 (e.g. `192.168.50.162` serving `truster.emicolabs.com`), open the **DNS Zones** tab to create/delete primary zones, add/edit/delete records (`A`, `AAAA`, `CNAME`, `TXT`, `MX`, `NS`, `PTR`, `SRV`, `CAA`), edit SOA settings, edit raw zone files with `named-checkzone` validation, and run live DNS lookups.
+
+`deploy/deploy-pi.sh` automatically configures least-privilege BIND9 group permissions (`bind` group + systemd drop-in `/etc/systemd/system/truster.service.d/bind9.conf` + `rndc.key` group read access, preserving `NoNewPrivileges=true`). To apply or re-apply permissions manually on the host:
+
+```bash
+sudo /usr/local/share/truster/setup-bind-permissions.sh
+```
+
+Custom paths can be configured in **Settings → BIND9 DNS Server Integration** or via environment variables (`TRUSTER_DNS_SERVER_HOST`, `TRUSTER_DNS_NAMED_CONF`, `TRUSTER_DNS_ZONES_DIR`, `TRUSTER_DNS_DEFAULT_NS`, `TRUSTER_DNS_DEFAULT_EMAIL`, `TRUSTER_DNS_DEFAULT_TTL`).
 
 ## Deploy to Raspberry Pi
 

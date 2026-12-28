@@ -15,9 +15,17 @@ import {
   Building2,
   Clock,
   ShieldCheck,
+  Server,
 } from 'lucide-react';
 import { api, formatRelativeTime } from '../api';
-import type { OIDCConfigView, OIDCDiscoveryResult, ServerInfo, UserProfile } from '../types';
+import type {
+  DNSConfig,
+  DNSStatus,
+  OIDCConfigView,
+  OIDCDiscoveryResult,
+  ServerInfo,
+  UserProfile,
+} from '../types';
 import { ProviderBadge, UserAvatar } from './UserAvatar';
 
 interface SettingsViewProps {
@@ -60,6 +68,13 @@ export function SettingsView({ info, user, onUpdated }: SettingsViewProps) {
   const [passMsg, setPassMsg] = useState('');
   const [passErr, setPassErr] = useState('');
 
+  // BIND9 DNS config state
+  const [dnsCfg, setDnsCfg] = useState<DNSConfig | null>(null);
+  const [dnsStatus, setDnsStatus] = useState<DNSStatus | null>(null);
+  const [savingDns, setSavingDns] = useState(false);
+  const [dnsMsg, setDnsMsg] = useState('');
+  const [dnsErr, setDnsErr] = useState('');
+
   const [copied, setCopied] = useState('');
 
   useEffect(() => {
@@ -89,6 +104,13 @@ export function SettingsView({ info, user, onUpdated }: SettingsViewProps) {
         setOidcLoaded(true);
       })
       .catch(() => setOidcLoaded(true));
+    Promise.all([api.getDNSConfig(), api.getDNSStatus()])
+      .then(([cfg, st]) => {
+        if (!active) return;
+        setDnsCfg(cfg);
+        setDnsStatus(st);
+      })
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -199,6 +221,25 @@ export function SettingsView({ info, user, onUpdated }: SettingsViewProps) {
       setPassErr(err instanceof Error ? err.message : 'Failed to update password');
     } finally {
       setSavingPass(false);
+    }
+  }
+
+  async function handleSaveDNS(e: React.FormEvent) {
+    e.preventDefault();
+    if (!dnsCfg) return;
+    setDnsErr('');
+    setDnsMsg('');
+    setSavingDns(true);
+    try {
+      const saved = await api.updateDNSConfig(dnsCfg);
+      setDnsCfg(saved);
+      const st = await api.getDNSStatus();
+      setDnsStatus(st);
+      setDnsMsg('BIND9 DNS configuration saved.');
+    } catch (err) {
+      setDnsErr(err instanceof Error ? err.message : 'Failed to save BIND9 configuration');
+    } finally {
+      setSavingDns(false);
     }
   }
 
@@ -653,6 +694,183 @@ export function SettingsView({ info, user, onUpdated }: SettingsViewProps) {
           </button>
         </div>
       </form>
+
+      {/* BIND9 DNS Server Configuration */}
+      {dnsCfg && (
+        <form
+          onSubmit={handleSaveDNS}
+          className="bg-white dark:bg-neutral-900 rounded-2xl border border-slate-200/80 dark:border-neutral-800 p-6 shadow-2xs space-y-4"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Server className="w-4 h-4 text-indigo-600 dark:text-neutral-300" />
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-neutral-100">
+                  BIND9 DNS Server Integration
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-neutral-400">
+                  Local BIND9 zone files &amp; <code className="font-mono">rndc</code> controls on{' '}
+                  <span className="font-mono">{dnsCfg.server_host}</span>.
+                </p>
+              </div>
+            </div>
+            <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-neutral-200 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={dnsCfg.enabled}
+                onChange={(e) => setDnsCfg({ ...dnsCfg, enabled: e.target.checked })}
+                className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+              />
+              Enable DNS Management
+            </label>
+          </div>
+
+          {dnsErr && (
+            <div className="flex items-center gap-2 p-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{dnsErr}</span>
+            </div>
+          )}
+          {dnsMsg && (
+            <div className="flex items-center gap-2 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>{dnsMsg}</span>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-neutral-300 mb-1.5">
+                BIND9 Server Host / IP
+              </label>
+              <input
+                type="text"
+                value={dnsCfg.server_host}
+                onChange={(e) => setDnsCfg({ ...dnsCfg, server_host: e.target.value })}
+                placeholder="192.168.50.162"
+                className={`${inputCls} font-mono`}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-neutral-300 mb-1.5">
+                Default Zone TTL (seconds)
+              </label>
+              <input
+                type="number"
+                min={30}
+                max={604800}
+                value={dnsCfg.default_ttl}
+                onChange={(e) => setDnsCfg({ ...dnsCfg, default_ttl: Number(e.target.value) })}
+                className={`${inputCls} font-mono`}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-neutral-300 mb-1.5">
+                named.conf.local Path
+              </label>
+              <input
+                type="text"
+                value={dnsCfg.named_conf_path}
+                onChange={(e) => setDnsCfg({ ...dnsCfg, named_conf_path: e.target.value })}
+                placeholder="/etc/bind/named.conf.local"
+                className={`${inputCls} font-mono`}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-neutral-300 mb-1.5">
+                Zones Directory
+              </label>
+              <input
+                type="text"
+                value={dnsCfg.zones_dir}
+                onChange={(e) => setDnsCfg({ ...dnsCfg, zones_dir: e.target.value })}
+                placeholder="/etc/bind/zones"
+                className={`${inputCls} font-mono`}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-neutral-300 mb-1.5">
+                Default Primary NS
+              </label>
+              <input
+                type="text"
+                value={dnsCfg.default_primary_ns}
+                onChange={(e) => setDnsCfg({ ...dnsCfg, default_primary_ns: e.target.value })}
+                placeholder="ns1.emicolabs.com."
+                className={`${inputCls} font-mono`}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-neutral-300 mb-1.5">
+                Default Admin Email (SOA RNAME)
+              </label>
+              <input
+                type="text"
+                value={dnsCfg.default_admin_email}
+                onChange={(e) => setDnsCfg({ ...dnsCfg, default_admin_email: e.target.value })}
+                placeholder="hostmaster.emicolabs.com."
+                className={`${inputCls} font-mono`}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-neutral-300 mb-1.5">
+                Default allow-transfer ACL
+              </label>
+              <input
+                type="text"
+                value={dnsCfg.default_allow_transfer}
+                onChange={(e) => setDnsCfg({ ...dnsCfg, default_allow_transfer: e.target.value })}
+                placeholder="none"
+                className={`${inputCls} font-mono`}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600 dark:text-neutral-300 mb-1.5">
+                rndc Binary
+              </label>
+              <input
+                type="text"
+                value={dnsCfg.rndc_bin}
+                onChange={(e) => setDnsCfg({ ...dnsCfg, rndc_bin: e.target.value })}
+                placeholder="rndc"
+                className={`${inputCls} font-mono`}
+              />
+            </div>
+          </div>
+
+          {dnsStatus && (
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-neutral-800/60 border border-slate-200/70 dark:border-neutral-700/70 text-xs space-y-1.5">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-600 dark:text-neutral-300">
+                <span>
+                  Status:{' '}
+                  <strong className={dnsStatus.bind_healthy ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}>
+                    {dnsStatus.bind_healthy ? 'BIND9 Online' : 'Check Permissions / Host'}
+                  </strong>
+                </span>
+                <span>Zones detected: <strong className="font-mono">{dnsStatus.zone_count}</strong></span>
+                <span>named.conf writable: <strong>{dnsStatus.named_conf_writable ? 'Yes' : 'No'}</strong></span>
+                <span>Zones dir writable: <strong>{dnsStatus.zones_dir_writable ? 'Yes' : 'No'}</strong></span>
+              </div>
+              {dnsStatus.rndc_status && (
+                <pre className="text-[11px] font-mono text-slate-500 dark:text-neutral-400 whitespace-pre-wrap pt-1 max-h-28 overflow-y-auto">
+                  {dnsStatus.rndc_status}
+                </pre>
+              )}
+            </div>
+          )}
+
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={savingDns}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 dark:bg-neutral-100 dark:hover:bg-white disabled:opacity-60 text-white dark:text-neutral-950 text-xs font-medium cursor-pointer"
+            >
+              <Save className="w-3.5 h-3.5" />
+              {savingDns ? 'Saving...' : 'Save BIND9 Settings'}
+            </button>
+          </div>
+        </form>
+      )}
 
       {/* Staged Agent Binaries */}
       <div className="bg-white dark:bg-neutral-900 rounded-2xl border border-slate-200/80 dark:border-neutral-800 p-6 shadow-2xs space-y-3">

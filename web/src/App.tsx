@@ -4,6 +4,7 @@ import {
   LayoutDashboard,
   Server,
   FileBadge2,
+  Globe,
   Activity,
   Settings,
   LogOut,
@@ -15,6 +16,8 @@ import type {
   AuthStatus,
   Certificate,
   DashboardSummary,
+  DNSStatus,
+  DNSZoneSummary,
   Endpoint,
   EnrollmentToken,
   ServerInfo,
@@ -23,12 +26,13 @@ import { AuthView } from './components/AuthView';
 import { DashboardView } from './components/DashboardView';
 import { EndpointsView } from './components/EndpointsView';
 import { CertificatesView } from './components/CertificatesView';
+import { DNSView } from './components/DNSView';
 import { AuditView } from './components/AuditView';
 import { SettingsView } from './components/SettingsView';
 import { ThemeToggle } from './components/ThemeToggle';
 import { SidebarUserCard, UserAvatar } from './components/UserAvatar';
 
-type Tab = 'dashboard' | 'endpoints' | 'certificates' | 'audit' | 'settings';
+type Tab = 'dashboard' | 'endpoints' | 'certificates' | 'dns' | 'audit' | 'settings';
 
 export default function App() {
   const { theme, setTheme } = useTheme();
@@ -40,6 +44,8 @@ export default function App() {
   const [tokens, setTokens] = useState<EnrollmentToken[]>([]);
   const [audit, setAudit] = useState<AuditEvent[]>([]);
   const [serverInfo, setServerInfo] = useState<ServerInfo | null>(null);
+  const [dnsZones, setDnsZones] = useState<DNSZoneSummary[]>([]);
+  const [dnsStatus, setDnsStatus] = useState<DNSStatus | null>(null);
   const [liveConnected, setLiveConnected] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -65,13 +71,15 @@ export default function App() {
   const refreshAll = useCallback(async () => {
     setRefreshing(true);
     try {
-      const [sum, eps, certs, toks, logs, info] = await Promise.all([
+      const [sum, eps, certs, toks, logs, info, zonesRes, dnsSt] = await Promise.all([
         api.dashboard(),
         api.listEndpoints(),
         api.listCertificates(),
         api.listEnrollmentTokens(),
         api.listAuditLogs(150),
         api.serverInfo(),
+        api.listDNSZones().catch(() => [] as DNSZoneSummary[]),
+        api.getDNSStatus().catch(() => null),
       ]);
       setSummary(sum);
       setEndpoints(eps);
@@ -79,6 +87,8 @@ export default function App() {
       setTokens(toks);
       setAudit(logs);
       setServerInfo(info);
+      setDnsZones(zonesRes);
+      setDnsStatus(dnsSt);
     } catch (err) {
       if (err instanceof Error && err.message.toLowerCase().includes('auth')) {
         loadAuth();
@@ -154,6 +164,12 @@ export default function App() {
       label: 'Certificates',
       icon: <FileBadge2 className="w-4 h-4" />,
       badge: certificates.filter((c) => c.enabled).length,
+    },
+    {
+      id: 'dns',
+      label: 'DNS Zones',
+      icon: <Globe className="w-4 h-4" />,
+      badge: dnsZones.length,
     },
     { id: 'audit', label: 'Audit Log', icon: <Activity className="w-4 h-4" /> },
     { id: 'settings', label: 'Settings', icon: <Settings className="w-4 h-4" /> },
@@ -294,6 +310,14 @@ export default function App() {
             certificates={certificates}
             onRefresh={refreshAll}
             openAddSignal={addCertSignal}
+          />
+        )}
+        {tab === 'dns' && (
+          <DNSView
+            zones={dnsZones}
+            status={dnsStatus}
+            onRefresh={refreshAll}
+            onOpenSettings={() => setTab('settings')}
           />
         )}
         {tab === 'audit' && <AuditView events={audit} />}

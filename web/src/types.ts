@@ -179,3 +179,119 @@ export interface OIDCDiscoveryResult {
   jwks_uri: string;
   userinfo_endpoint: string;
 }
+
+export interface DNSConfig {
+  enabled: boolean;
+  server_host: string;
+  named_conf_path: string;
+  zones_dir: string;
+  rndc_bin: string;
+  named_checkzone_bin: string;
+  named_checkconf_bin: string;
+  default_ttl: number;
+  default_primary_ns: string;
+  default_admin_email: string;
+  default_allow_transfer: string;
+  skip_rndc: boolean;
+}
+
+export interface DNSStatus {
+  enabled: boolean;
+  server_host: string;
+  named_conf_path: string;
+  zones_dir: string;
+  named_conf_exists: boolean;
+  named_conf_writable: boolean;
+  zones_dir_exists: boolean;
+  zones_dir_writable: boolean;
+  rndc_available: boolean;
+  checkzone_available: boolean;
+  checkconf_available: boolean;
+  bind_healthy: boolean;
+  rndc_status: string;
+  zone_count: number;
+  warnings: string[];
+}
+
+export interface DNSSOA {
+  primary_ns: string;
+  admin_email: string;
+  serial: number;
+  refresh: number;
+  retry: number;
+  expire: number;
+  minimum: number;
+}
+
+export interface DNSRecord {
+  id: string;
+  name: string;
+  ttl: number;
+  class: string;
+  type: string;
+  value: string;
+  priority?: number;
+  weight?: number;
+  port?: number;
+  flags?: number;
+  tag?: string;
+  comment?: string;
+}
+
+export interface DNSZoneSummary {
+  name: string;
+  type: string;
+  class: string;
+  file: string;
+  config_file: string;
+  default_ttl: number;
+  soa?: DNSSOA | null;
+  record_count: number;
+  managed: boolean;
+  writable: boolean;
+  reverse: boolean;
+  config_options?: string;
+  parse_error?: string;
+  modified_at?: string | null;
+}
+
+export interface DNSZoneDetail extends DNSZoneSummary {
+  records: DNSRecord[];
+  raw_content: string;
+}
+
+export interface CreateDNSZoneRequest {
+  name: string;
+  file?: string;
+  primary_ns: string;
+  primary_ns_ip?: string;
+  admin_email: string;
+  default_ttl: number;
+  refresh?: number;
+  retry?: number;
+  expire?: number;
+  minimum?: number;
+  allow_transfer?: string;
+}
+
+export interface DNSRecordInput {
+  name: string;
+  ttl: number;
+  type: string;
+  value: string;
+  priority?: number;
+  weight?: number;
+  port?: number;
+  flags?: number;
+  tag?: string;
+  comment?: string;
+  create_ptr?: boolean;
+}
+
+export interface DNSLookupResponse {
+  name: string;
+  type: string;
+  server: string;
+  answers: string[];
+  duration_ms: number;
+}
