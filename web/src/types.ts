@@ -101,6 +101,8 @@ export interface InstallCommands {
   unix: string;
   windows: string;
   manual: string;
+  android?: string;
+  android_apk_url?: string;
 }
 
 export interface AuditEvent {

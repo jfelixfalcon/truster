@@ -20,6 +20,7 @@ var allowedAgentBinaries = map[string]bool{
 	"truster-agent-darwin-amd64":      true,
 	"truster-agent-windows-amd64.exe": true,
 	"truster-agent-windows-arm64.exe": true,
+	"truster-android.apk":             true,
 }
 
 func (s *Server) listAvailableAgents() []string {
@@ -54,6 +55,10 @@ func (s *Server) handleDownloadAgent(w http.ResponseWriter, r *http.Request) {
 	fullPath := filepath.Join(s.cfg.AgentsDir, filename)
 	f, err := os.Open(fullPath)
 	if err != nil {
+		if strings.HasSuffix(filename, ".apk") {
+			writeError(w, http.StatusNotFound, "Android APK is not yet built on the server (run 'make android')")
+			return
+		}
 		writeError(w, http.StatusNotFound, "prebuilt binary for this platform is not yet uploaded on the server (run 'make agents')")
 		return
 	}
@@ -64,7 +69,11 @@ func (s *Server) handleDownloadAgent(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Truster-SHA256", hex.EncodeToString(hasher.Sum(nil)))
 		_, _ = f.Seek(0, io.SeekStart)
 	}
-	w.Header().Set("Content-Type", "application/octet-stream")
+	contentType := "application/octet-stream"
+	if strings.HasSuffix(filename, ".apk") {
+		contentType = "application/vnd.android.package-archive"
+	}
+	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
 	http.ServeFile(w, r, fullPath)
 }

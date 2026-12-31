@@ -14,6 +14,8 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -354,5 +356,136 @@ func TestEndToEnd_AdminCertAgentSyncDriftAndRevoke(t *testing.T) {
 		oidcProf.PictureURL != "https://lh3.googleusercontent.com/a/example" ||
 		oidcProf.HostedDomain != "corp.example.com" || oidcProf.AuthProvider != "Google" {
 		t.Fatalf("unexpected OIDC user profile: %+v", oidcProf)
+	}
+}
+
+func TestAndroidEnrollmentCommandsAndAPKDownload(t *testing.T) {
+	st, err := store.Open(":memory:")
+	if err != nil {
+		t.Fatalf("open memory store: %v", err)
+	}
+	defer st.Close()
+
+	signer, err := crypto.LoadOrCreateSigner(filepath.Join(t.TempDir(), "signing.key"))
+	if err != nil {
+		t.Fatalf("create signer: %v", err)
+	}
+
+	agentsDir := t.TempDir()
+	fakeAPK := []byte("PK\x03\x04truster-android-test-apk")
+	if err := os.WriteFile(filepath.Join(agentsDir, "truster-android.apk"), fakeAPK, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	fakePin := strings.Repeat("a", 64)
+	srv := server.New(st, signer, server.Config{
+		Version:        "test",
+		TLSEnabled:     true,
+		TLSFingerprint: fakePin,
+		AgentsDir:      agentsDir,
+	})
+	ts := httptest.NewTLSServer(srv.Handler())
+	defer ts.Close()
+
+	jar, _ := cookiejar.New(nil)
+	adminHTTP := ts.Client()
+	adminHTTP.Jar = jar
+
+	doJSON := func(method, path string, body any) *http.Response {
+		t.Helper()
+		var buf bytes.Buffer
+		if body != nil {
+			_ = json.NewEncoder(&buf).Encode(body)
+		}
+		req, err := http.NewRequest(method, ts.URL+path, &buf)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := adminHTTP.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp
+	}
+
+	resp := doJSON(http.MethodPost, "/api/v1/auth/setup", map[string]string{
+		"username": "admin",
+		"password": "StrongPassword123!",
+	})
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("setup status: %d", resp.StatusCode)
+	}
+	resp.Body.Close()
+
+	// Verify /downloads/truster-android.apk serves with Android APK content-type and SHA-256 header.
+	apkResp, err := adminHTTP.Get(ts.URL + "/downloads/truster-android.apk")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer apkResp.Body.Close()
+	if apkResp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 downloading APK, got %d", apkResp.StatusCode)
+	}
+	if ct := apkResp.Header.Get("Content-Type"); ct != "application/vnd.android.package-archive" {
+		t.Fatalf("expected Android APK content-type, got %q", ct)
+	}
+	if apkResp.Header.Get("X-Truster-SHA256") == "" {
+		t.Fatalf("expected X-Truster-SHA256 header on APK download")
+	}
+
+	// Verify pre-registering an Android endpoint returns truster://enroll URI and APK URL.
+	epResp := doJSON(http.MethodPost, "/api/v1/endpoints", map[string]any{
+		"name":      "pixel-9-pro",
+		"tags":      []string{"mobile", "android"},
+		"ttl_hours": 1,
+	})
+	if epResp.StatusCode != http.StatusCreated {
+		t.Fatalf("expected 201 creating endpoint, got %d", epResp.StatusCode)
+	}
+	var created struct {
+		Endpoint model.Endpoint    `json:"endpoint"`
+		RawToken string            `json:"raw_token"`
+		Commands map[string]string `json:"commands"`
+	}
+	_ = json.NewDecoder(epResp.Body).Decode(&created)
+	epResp.Body.Close()
+
+	androidURI := created.Commands["android"]
+	parsed, err := url.Parse(androidURI)
+	if err != nil {
+		t.Fatalf("parse android URI %q: %v", androidURI, err)
+	}
+	if parsed.Scheme != "truster" || parsed.Host != "enroll" {
+		t.Fatalf("unexpected android URI scheme/host: %s", androidURI)
+	}
+	q := parsed.Query()
+	if q.Get("token") != created.RawToken || q.Get("pin") != fakePin || q.Get("name") != "pixel-9-pro" {
+		t.Fatalf("unexpected android URI query params: %v", q)
+	}
+	if !strings.HasSuffix(created.Commands["android_apk_url"], "/downloads/truster-android.apk") {
+		t.Fatalf("unexpected android_apk_url: %s", created.Commands["android_apk_url"])
+	}
+
+	// Verify enrolling an Android device works end-to-end and reports online/synced status.
+	tlsPin := certutil.FingerprintSHA256(ts.Certificate().Raw)
+	client := agent.NewClient(ts.URL, "", "", tlsPin)
+	enrolled, err := client.Enroll(context.Background(), model.EnrollRequest{
+		Token:        created.RawToken,
+		Hostname:     "pixel-9-pro",
+		OS:           "android",
+		Arch:         "arm64",
+		Distro:       "Android 15 (Guided)",
+		AgentVersion: "0.1.0",
+	})
+	if err != nil {
+		t.Fatalf("android enroll failed: %v", err)
+	}
+	ep, err := st.GetEndpoint(enrolled.EndpointID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ep.OS != "android" || !ep.Online {
+		t.Fatalf("expected enrolled Android endpoint to be online, got os=%s online=%v", ep.OS, ep.Online)
 	}
 }

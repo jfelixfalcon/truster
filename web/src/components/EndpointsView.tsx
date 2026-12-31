@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Plus,
   Search,
@@ -14,7 +14,11 @@ import {
   CheckCircle2,
   Clock,
   ShieldAlert,
+  Smartphone,
+  Download,
+  QrCode,
 } from 'lucide-react';
+import QRCode from 'qrcode';
 import { api, formatRelativeTime, shortFP } from '../api';
 import type { Endpoint, EndpointStatus, EnrollmentToken, InstallCommands } from '../types';
 import { StatusPill } from './DashboardView';
@@ -56,8 +60,33 @@ export function EndpointsView({
     commands: InstallCommands;
     label: string;
   } | null>(null);
-  const [cmdTab, setCmdTab] = useState<'unix' | 'windows' | 'manual'>('unix');
+  const [cmdTab, setCmdTab] = useState<'unix' | 'windows' | 'android' | 'manual'>('unix');
   const [copiedKey, setCopiedKey] = useState('');
+  const [androidQrDataUrl, setAndroidQrDataUrl] = useState('');
+
+  useEffect(() => {
+    const uri = enrollResult?.commands.android;
+    if (!uri) {
+      setAndroidQrDataUrl('');
+      return;
+    }
+    let active = true;
+    QRCode.toDataURL(uri, {
+      width: 220,
+      margin: 2,
+      errorCorrectionLevel: 'M',
+      color: { dark: '#0f172a', light: '#ffffff' },
+    })
+      .then((url) => {
+        if (active) setAndroidQrDataUrl(url);
+      })
+      .catch(() => {
+        if (active) setAndroidQrDataUrl('');
+      });
+    return () => {
+      active = false;
+    };
+  }, [enrollResult]);
 
   const [editTags, setEditTags] = useState('');
   const [savingTags, setSavingTags] = useState(false);
@@ -175,7 +204,7 @@ export function EndpointsView({
             Endpoints
           </h2>
           <p className="text-sm text-slate-500 dark:text-neutral-400 mt-0.5">
-            Monitor live certificate compliance across Linux, macOS, and Windows machines.
+            Monitor live certificate compliance across Linux, macOS, Windows, and Android devices.
           </p>
         </div>
         <div className="flex items-center gap-2.5">
@@ -414,7 +443,7 @@ export function EndpointsView({
       {/* Add Endpoint / Enrollment Modal */}
       {showAddModal && (
         <div className="fixed inset-0 z-50 bg-black/50 dark:bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-neutral-900 rounded-2xl border border-slate-200 dark:border-neutral-800 shadow-xl w-full max-w-2xl overflow-hidden">
+          <div className="bg-white dark:bg-neutral-900 rounded-2xl border border-slate-200 dark:border-neutral-800 shadow-xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
             <div className="px-6 py-4 border-b border-slate-100 dark:border-neutral-800 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Terminal className="w-5 h-5 text-indigo-600 dark:text-neutral-300" />
@@ -543,53 +572,153 @@ export function EndpointsView({
                 </div>
               </form>
             ) : (
-              <div className="p-6 space-y-5">
+              <div className="p-6 space-y-5 overflow-y-auto">
                 <div className="rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 p-3.5 text-xs text-emerald-800 dark:text-emerald-200 flex items-start gap-2.5">
                   <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" />
                   <div>
                     <p className="font-medium">Enrollment token ready (shown once).</p>
                     <p className="mt-0.5 text-emerald-700 dark:text-emerald-300/90">
-                      Run the command below on the target machine. It downloads the agent from your Raspberry Pi, pins the server TLS fingerprint &amp; Ed25519 manifest key, syncs certificates immediately, and installs a background service.
+                      {cmdTab === 'android'
+                        ? 'Install the Truster Android APK and scan the QR code (or open the truster:// link) to pin the server TLS fingerprint and Ed25519 manifest key.'
+                        : 'Run the command below on the target machine. It downloads the agent from your server, pins the server TLS fingerprint & Ed25519 manifest key, syncs certificates immediately, and installs a background service.'}
                     </p>
                   </div>
                 </div>
 
-                <div className="flex gap-1.5">
+                <div className="flex flex-wrap gap-1.5">
                   {([
                     ['unix', 'Linux / macOS'],
                     ['windows', 'Windows (Admin PowerShell)'],
+                    ['android', 'Android'],
                     ['manual', 'Manual CLI'],
                   ] as const).map(([key, label]) => (
                     <button
                       key={key}
                       onClick={() => setCmdTab(key)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition ${
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition ${
                         cmdTab === key
                           ? 'bg-slate-900 dark:bg-neutral-100 text-white dark:text-neutral-950'
                           : 'bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-neutral-300 hover:bg-slate-200 dark:hover:bg-neutral-700'
                       }`}
                     >
+                      {key === 'android' && <Smartphone className="w-3.5 h-3.5" />}
                       {label}
                     </button>
                   ))}
                 </div>
 
-                <div className="relative">
-                  <pre className="p-4 pr-12 rounded-xl bg-neutral-900 dark:bg-neutral-950 border border-neutral-800 text-slate-100 text-xs font-mono overflow-x-auto whitespace-pre-wrap break-all leading-relaxed">
-                    {enrollResult.commands[cmdTab]}
-                  </pre>
-                  <button
-                    onClick={() => copyText('cmd', enrollResult.commands[cmdTab])}
-                    className="absolute top-3 right-3 p-2 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-200 cursor-pointer"
-                    title="Copy command"
-                  >
-                    {copiedKey === 'cmd' ? (
-                      <Check className="w-4 h-4 text-emerald-400" />
-                    ) : (
-                      <Copy className="w-4 h-4" />
-                    )}
-                  </button>
-                </div>
+                {cmdTab === 'android' ? (
+                  <div className="space-y-4">
+                    <div className="flex flex-col sm:flex-row gap-4 items-center sm:items-start p-4 rounded-xl bg-slate-50 dark:bg-neutral-800/60 border border-slate-200/80 dark:border-neutral-700/70">
+                      <div className="shrink-0 bg-white p-2.5 rounded-xl border border-slate-200 shadow-2xs">
+                        {androidQrDataUrl ? (
+                          <img
+                            src={androidQrDataUrl}
+                            alt="Android enrollment QR code"
+                            className="w-44 h-44 block"
+                          />
+                        ) : (
+                          <div className="w-44 h-44 flex items-center justify-center text-slate-400">
+                            <QrCode className="w-10 h-10" />
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0 space-y-3 text-xs">
+                        <div>
+                          <div className="font-semibold text-slate-800 dark:text-neutral-100">
+                            1. Install the Truster Android App
+                          </div>
+                          <p className="text-slate-500 dark:text-neutral-400 mt-0.5">
+                            Download the APK directly from this server on your Android device (Android 8.0+).
+                          </p>
+                          <div className="flex flex-wrap items-center gap-2 mt-2">
+                            <a
+                              href={enrollResult.commands.android_apk_url || '/downloads/truster-android.apk'}
+                              download="truster-android.apk"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 dark:bg-neutral-100 dark:hover:bg-white text-white dark:text-neutral-950 font-medium transition"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                              Download truster-android.apk
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                copyText(
+                                  'apk',
+                                  enrollResult.commands.android_apk_url ||
+                                    `${window.location.origin}/downloads/truster-android.apk`
+                                )
+                              }
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-slate-600 dark:text-neutral-300 hover:bg-slate-50 dark:hover:bg-neutral-700 cursor-pointer"
+                            >
+                              {copiedKey === 'apk' ? (
+                                <Check className="w-3.5 h-3.5 text-emerald-500" />
+                              ) : (
+                                <Copy className="w-3.5 h-3.5" />
+                              )}
+                              Copy APK URL
+                            </button>
+                          </div>
+                        </div>
+
+                        <div>
+                          <div className="font-semibold text-slate-800 dark:text-neutral-100">
+                            2. Scan QR Code or Open Link
+                          </div>
+                          <p className="text-slate-500 dark:text-neutral-400 mt-0.5">
+                            Open Truster on Android and tap <strong>Scan QR Code</strong>, or paste the enrollment link below.
+                          </p>
+                        </div>
+
+                        <div className="p-2.5 rounded-lg bg-white dark:bg-neutral-900 border border-slate-200/80 dark:border-neutral-700/80 text-[11px] text-slate-500 dark:text-neutral-400 space-y-1">
+                          <div>
+                            <strong className="text-slate-700 dark:text-neutral-200">Adaptive trust modes:</strong>{' '}
+                            Works out-of-the-box on standard unrooted phones (guided CA install + live{' '}
+                            <code className="font-mono">AndroidCAStore</code> verification), or silently automates installs on{' '}
+                            <strong>Device Owner (MDM)</strong> and <strong>Rooted / Magisk</strong> devices.
+                          </div>
+                          <div className="font-mono text-[10px] text-slate-400 dark:text-neutral-500 break-all">
+                            MDM setup: adb shell dpm set-device-owner com.truster.android/.dpc.TrusterDeviceAdminReceiver
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="relative">
+                      <pre className="p-3.5 pr-12 rounded-xl bg-neutral-900 dark:bg-neutral-950 border border-neutral-800 text-slate-100 text-xs font-mono overflow-x-auto whitespace-pre-wrap break-all leading-relaxed">
+                        {enrollResult.commands.android || ''}
+                      </pre>
+                      <button
+                        onClick={() => copyText('cmd', enrollResult.commands.android || '')}
+                        className="absolute top-2.5 right-2.5 p-2 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-200 cursor-pointer"
+                        title="Copy Android enrollment URI"
+                      >
+                        {copiedKey === 'cmd' ? (
+                          <Check className="w-4 h-4 text-emerald-400" />
+                        ) : (
+                          <Copy className="w-4 h-4" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="relative">
+                    <pre className="p-4 pr-12 rounded-xl bg-neutral-900 dark:bg-neutral-950 border border-neutral-800 text-slate-100 text-xs font-mono overflow-x-auto whitespace-pre-wrap break-all leading-relaxed">
+                      {enrollResult.commands[cmdTab]}
+                    </pre>
+                    <button
+                      onClick={() => copyText('cmd', enrollResult.commands[cmdTab] || '')}
+                      className="absolute top-3 right-3 p-2 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-200 cursor-pointer"
+                      title="Copy command"
+                    >
+                      {copiedKey === 'cmd' ? (
+                        <Check className="w-4 h-4 text-emerald-400" />
+                      ) : (
+                        <Copy className="w-4 h-4" />
+                      )}
+                    </button>
+                  </div>
+                )}
 
                 <div className="flex items-center justify-between pt-2">
                   <button

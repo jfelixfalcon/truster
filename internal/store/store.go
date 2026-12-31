@@ -1282,6 +1282,13 @@ func computeEndpointStatus(ep *model.Endpoint, allCerts []model.Certificate, pol
 	if offlineThreshold < 90*time.Second {
 		offlineThreshold = 90 * time.Second
 	}
+	// Mobile platforms (Android WorkManager / iOS background refresh) enforce a 15-minute
+	// minimum periodic interval, so allow up to 3 cycles (45m) before marking offline.
+	if strings.EqualFold(ep.OS, "android") || strings.EqualFold(ep.OS, "ios") {
+		if offlineThreshold < 45*time.Minute {
+			offlineThreshold = 45 * time.Minute
+		}
+	}
 	if ep.LastSeenAt != nil && time.Since(*ep.LastSeenAt) <= offlineThreshold {
 		ep.Online = true
 	} else {

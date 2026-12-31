@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ShieldCheck, Lock, AlertCircle, KeyRound } from 'lucide-react';
+import { Lock, AlertCircle, KeyRound } from 'lucide-react';
 import { api } from '../api';
 import type { ThemeMode } from '../theme';
 import type { UserProfile } from '../types';
@@ -74,8 +74,16 @@ export function AuthView({
 
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-indigo-600 dark:bg-neutral-800 text-white dark:text-neutral-100 dark:border dark:border-neutral-700 shadow-lg shadow-indigo-500/20 dark:shadow-none mb-4">
-            <ShieldCheck className="w-7 h-7" />
+          <div className="relative inline-flex items-center justify-center mb-4">
+            <div
+              aria-hidden="true"
+              className="absolute -inset-2 rounded-3xl bg-gradient-to-tr from-cyan-500/25 via-indigo-500/20 to-violet-500/25 blur-xl"
+            />
+            <img
+              src="/truster-logo.png"
+              alt="Truster"
+              className="relative w-16 h-16 rounded-2xl object-cover ring-1 ring-cyan-400/35 shadow-xl shadow-indigo-950/30 dark:shadow-cyan-500/20"
+            />
           </div>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-neutral-100">
             Truster

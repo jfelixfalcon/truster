@@ -71,6 +71,10 @@ echo "==> Uploading binaries and systemd unit to ${TARGET}..."
 ssh "${SSH_OPTS[@]}" "$TARGET" "mkdir -p /tmp/truster-deploy/agents"
 scp "${SSH_OPTS[@]}" "$SERVER_BIN" "${TARGET}:/tmp/truster-deploy/truster-server"
 scp "${SSH_OPTS[@]}" dist/agents/truster-agent-* "${TARGET}:/tmp/truster-deploy/agents/"
+if [[ -f dist/agents/truster-android.apk ]]; then
+  echo "==> Including staged Android APK (dist/agents/truster-android.apk)..."
+  scp "${SSH_OPTS[@]}" dist/agents/truster-android.apk "${TARGET}:/tmp/truster-deploy/agents/"
+fi
 scp "${SSH_OPTS[@]}" deploy/truster.service "${TARGET}:/tmp/truster-deploy/truster.service"
 scp "${SSH_OPTS[@]}" deploy/setup-bind-permissions.sh "${TARGET}:/tmp/truster-deploy/setup-bind-permissions.sh"
 
@@ -89,6 +93,9 @@ fi
 sudo mkdir -p /var/lib/truster/agents /etc/truster /usr/local/share/truster
 sudo install -m 0755 /tmp/truster-deploy/truster-server /usr/local/bin/truster-server
 sudo install -m 0755 /tmp/truster-deploy/agents/truster-agent-* /var/lib/truster/agents/
+if [[ -f /tmp/truster-deploy/agents/truster-android.apk ]]; then
+  sudo install -m 0644 /tmp/truster-deploy/agents/truster-android.apk /var/lib/truster/agents/truster-android.apk
+fi
 sudo install -m 0755 /tmp/truster-deploy/setup-bind-permissions.sh /usr/local/share/truster/setup-bind-permissions.sh
 sudo chown -R truster:truster /var/lib/truster
 sudo chmod 0700 /var/lib/truster

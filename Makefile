@@ -3,7 +3,7 @@ LDFLAGS := -s -w -X main.Version=$(VERSION)
 DIST := dist
 AGENTS_DIR := $(DIST)/agents
 
-.PHONY: all web server server-arm64 server-armv7 agents test clean deploy-pi
+.PHONY: all web server server-arm64 server-armv7 agents android-builder android android-test test clean deploy-pi
 
 all: web server agents
 
@@ -33,6 +33,29 @@ agents:
 	CGO_ENABLED=0 GOOS=darwin  GOARCH=amd64 go build -ldflags="$(LDFLAGS)" -o $(AGENTS_DIR)/truster-agent-darwin-amd64      ./cmd/truster-agent
 	CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags="$(LDFLAGS)" -o $(AGENTS_DIR)/truster-agent-windows-amd64.exe ./cmd/truster-agent
 	CGO_ENABLED=0 GOOS=windows GOARCH=arm64 go build -ldflags="$(LDFLAGS)" -o $(AGENTS_DIR)/truster-agent-windows-arm64.exe ./cmd/truster-agent
+
+android-builder:
+	docker build -t truster-android-builder -f android/Dockerfile android
+
+android-test: android-builder
+	docker run --rm \
+		-v "$(CURDIR)/android:/src:ro" \
+		-v truster-android-gradle-cache:/root/.gradle \
+		truster-android-builder \
+		sh -c 'cp -a /src/. /work/ && gradle --no-daemon -PtrusterVersion=$(VERSION) testDebugUnitTest'
+
+android: android-builder
+	mkdir -p $(AGENTS_DIR)
+	docker run --rm \
+		-v "$(CURDIR)/android:/src:ro" \
+		-v "$(CURDIR)/$(AGENTS_DIR):/out" \
+		-v truster-android-gradle-cache:/root/.gradle \
+		-v truster-android-keystore:/root/.android \
+		-e HOST_UID=$$(id -u) \
+		-e HOST_GID=$$(id -g) \
+		truster-android-builder \
+		sh -c 'cp -a /src/. /work/ && gradle --no-daemon -PtrusterVersion=$(VERSION) testDebugUnitTest assembleRelease && cp /work/app/build/outputs/apk/release/app-release.apk /out/truster-android.apk && chown "$$HOST_UID:$$HOST_GID" /out/truster-android.apk'
+	@echo "==> Built $(AGENTS_DIR)/truster-android.apk"
 
 test:
 	go test -race -v ./...

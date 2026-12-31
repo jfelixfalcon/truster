@@ -1,6 +1,6 @@
 # Truster
 
-Lightweight, DevSecOps-hardened network certificate trust manager designed for Raspberry Pi (ARM) with cross-platform pull agents for **Linux**, **macOS**, and **Windows**.
+Lightweight, DevSecOps-hardened network certificate trust manager designed for Raspberry Pi (ARM) with cross-platform pull agents for **Linux**, **macOS**, **Windows**, and **Android**.
 
 ## Features
 
@@ -10,6 +10,7 @@ Lightweight, DevSecOps-hardened network certificate trust manager designed for R
   - **TLS Certificate Pinning**: Agents verify the exact SHA-256 fingerprint of the Truster server TLS certificate.
   - **Ed25519 Signed Manifests**: Every desired-state certificate manifest is cryptographically signed; agents verify signature, expiration, endpoint binding, and certificate SHA-256 before modifying the OS trust store.
   - **OS-Native Trust Stores & Drift Healing**: Manages namespaced `truster-*` certificates across Linux (`update-ca-certificates`, `update-ca-trust`, `trust`), macOS (`System.keychain`), and Windows (`LocalMachine\Root` + native Windows Service).
+  - **Android Native Client (`android/`)**: Kotlin + Jetpack Compose app (Android 8.0–15) with QR / `truster://enroll` onboarding, constant-time TLS SHA-256 pinning, Ed25519 manifest verification, live `AndroidCAStore` compliance inspection, background `WorkManager` sync + drift notifications, and adaptive trust modes (Standard Guided, Device Owner/Work Profile MDM via `DevicePolicyManager`, and Root/Magisk user + Android 14+ Conscrypt APEX system CA sync).
   - **Private Key Guardrail**: Rejects any upload containing private key material both in the UI and server-side.
 - **OIDC Single Sign-On (Google Cloud Ready)**: Authorization Code + PKCE (`S256`) + JWKS ID-token verification, AES-256-GCM encrypted client secret storage, and fail-closed Allowed Email / Google Workspace (`hd`) domain allowlists.
 - **BIND9 DNS Zones & Records Management**: Manage co-located BIND9 primary forward & reverse zones (`A`, `AAAA`, `CNAME`, `TXT`, `MX`, `NS`, `PTR`, `SRV`, `CAA`), SOA settings, and raw zone files directly from the Web UI with `named-checkzone` / `named-checkconf` pre-commit validation, automatic `YYYYMMDDnn` SOA serial increments, rollback on error, `rndc` reloads, and live DNS lookups.
@@ -20,6 +21,9 @@ Lightweight, DevSecOps-hardened network certificate trust manager designed for R
 ```bash
 # Build frontend, local server, and all cross-platform agents
 make all
+
+# Build and unit-test the Android APK (requires Docker; outputs dist/agents/truster-android.apk)
+make android
 
 # Run the server locally
 ./dist/truster-server --listen :8443 --data-dir ./data --agents-dir ./dist/agents --server-url https://127.0.0.1:8443

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -225,9 +226,23 @@ func (s *Server) buildInstallCommands(serverURL, rawToken, endpointName string) 
 
 	manualCmd := fmt.Sprintf("truster-agent enroll --server %s --token %s%s%s", serverURL, rawToken, pinArg, nameArg)
 
+	androidParams := url.Values{}
+	androidParams.Set("server", serverURL)
+	androidParams.Set("token", rawToken)
+	if s.cfg.TLSEnabled && s.cfg.TLSFingerprint != "" {
+		androidParams.Set("pin", s.cfg.TLSFingerprint)
+	}
+	if endpointName != "" {
+		androidParams.Set("name", endpointName)
+	}
+	androidURI := "truster://enroll?" + androidParams.Encode()
+	androidAPKURL := strings.TrimRight(serverURL, "/") + "/downloads/truster-android.apk"
+
 	return map[string]string{
-		"unix":    unixCmd,
-		"windows": winCmd,
-		"manual":  manualCmd,
+		"unix":            unixCmd,
+		"windows":         winCmd,
+		"manual":          manualCmd,
+		"android":         androidURI,
+		"android_apk_url": androidAPKURL,
 	}
 }

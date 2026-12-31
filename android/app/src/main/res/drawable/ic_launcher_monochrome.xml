@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Monochrome shield outline + verified check for Android 13+ Material You themed icons -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,28L34,36.5V53C34,66.2 42.6,78.1 54,81.6C65.4,78.1 74,66.2 74,53V36.5L54,28Z"
+        android:strokeWidth="4.2"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineJoin="round" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M45,54.5L51,60.5L64,47.5"
+        android:strokeWidth="4.6"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Truster</string>
+    <string name="device_admin_label">Truster CA Trust Manager</string>
+    <string name="device_admin_description">Allows Truster to automatically install and revoke verified CA certificates when provisioned as Device Owner or Work Profile Owner.</string>
+</resources>

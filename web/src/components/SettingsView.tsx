@@ -890,18 +890,20 @@ export function SettingsView({ info, user, onUpdated }: SettingsViewProps) {
         {info && info.available_agents.length > 0 ? (
           <div className="flex flex-wrap gap-2 pt-1">
             {info.available_agents.map((bin) => (
-              <span
+              <a
                 key={bin}
-                className="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-xs font-mono"
+                href={`/downloads/${encodeURIComponent(bin)}`}
+                download={bin}
+                className="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 text-xs font-mono transition"
               >
                 {bin}
-              </span>
+              </a>
             ))}
           </div>
         ) : (
           <p className="text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-xl p-3">
             No prebuilt agent binaries found in <code className="font-mono">agents-dir</code>. Run{' '}
-            <code className="font-mono">make agents</code> (or <code className="font-mono">make deploy-pi</code>) to cross-compile Linux, macOS, and Windows agents.
+            <code className="font-mono">make agents</code> / <code className="font-mono">make android</code> (or <code className="font-mono">make deploy-pi</code>) to build Linux, macOS, Windows, and Android clients.
           </p>
         )}
       </div>

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  ShieldCheck,
   LayoutDashboard,
   Server,
   FileBadge2,
@@ -181,9 +180,11 @@ export default function App() {
       <aside className="w-full md:w-64 bg-white dark:bg-neutral-900 border-b md:border-b-0 md:border-r border-slate-200/80 dark:border-neutral-800 flex flex-col shrink-0">
         <div className="px-5 py-4 border-b border-slate-100 dark:border-neutral-800 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-indigo-600 dark:bg-neutral-800 text-white dark:text-neutral-100 dark:border dark:border-neutral-700 flex items-center justify-center shadow-sm shadow-indigo-500/20 dark:shadow-none">
-              <ShieldCheck className="w-5 h-5" />
-            </div>
+            <img
+              src="/truster-logo.png"
+              alt="Truster"
+              className="w-9 h-9 rounded-xl object-cover ring-1 ring-cyan-400/30 dark:ring-cyan-400/25 shadow-sm shadow-indigo-500/20 dark:shadow-cyan-500/15 shrink-0"
+            />
             <div>
               <div className="text-sm font-semibold text-slate-900 dark:text-neutral-100 leading-tight">
                 Truster

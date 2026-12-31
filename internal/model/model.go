@@ -54,9 +54,9 @@ type Endpoint struct {
 	ID                    string           `json:"id"`
 	Name                  string           `json:"name"`
 	Hostname              string           `json:"hostname"`
-	OS                    string           `json:"os"`     // linux, darwin, windows
+	OS                    string           `json:"os"`     // linux, darwin, windows, android
 	Arch                  string           `json:"arch"`   // amd64, arm64, arm
-	Distro                string           `json:"distro"` // ubuntu, debian, fedora, arch, macos, windows
+	Distro                string           `json:"distro"` // ubuntu, debian, fedora, arch, macos, windows, android
 	IPAddress             string           `json:"ip_address"`
 	AgentVersion          string           `json:"agent_version"`
 	Tags                  []string         `json:"tags"`
